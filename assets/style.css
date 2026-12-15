@@ -89,7 +89,7 @@ tr.dragging { opacity: .4; }
 .grip { color: var(--muted); cursor: grab; user-select: none; width: 1rem; }
 
 /* Standings */
-.standings { border-collapse: collapse; min-width: 100%; background: var(--panel); border-radius: 8px; overflow: hidden; }
+.standings { border-collapse: collapse; width: 100%; table-layout: fixed; background: var(--panel); border-radius: 8px; overflow: hidden; }
 .standings th, .standings td { padding: .55rem .7rem; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
 .standings thead th { background: var(--panel2); color: #cbd5e1; font-size: .85em; font-weight: 600; vertical-align: bottom; }
 .standings .team { text-align: left; font-weight: 600; }
@@ -113,3 +113,9 @@ a.btn:hover { text-decoration: none; filter: brightness(1.1); }
 .round-label { color: #fbbf24; font-size: 1.1rem; }
 .results-entry { max-width: 32rem; margin: .6rem 0; }
 .results-entry input { width: 5rem; }
+.standings col.c-pos { width: 4rem; }
+.standings col.c-team { width: 17rem; }
+.standings col.c-race { width: auto; }
+.standings col.c-total { width: 7rem; }
+.standings th, .standings td { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 800px) { .standings { min-width: 720px; } .standings col.c-team { width: 12rem; } }

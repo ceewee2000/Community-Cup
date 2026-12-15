@@ -33,7 +33,7 @@ foreach (get_communities($eid) as $c) {
 }
 // Three races with shuffled team results
 $teamIds = array_column(event_teams($eid), 'id');
-foreach ([['Sebring', '2027-01-12'], ['COTA', '2027-01-26'], ['Spa-Francorchamps', '2027-02-09']] as $i => [$track, $date]) {
+foreach ([['Spa-Francorchamps', '2027-01-12'], ['Daytona', '2027-01-26'], ['Le Mans', '2027-02-09']] as $i => [$track, $date]) {
     q('INSERT INTO races (event_id, round, track, race_date) VALUES (?, ?, ?, ?)', [$eid, $i + 1, $track, $date]);
     $rid = (int)db()->lastInsertId();
     $order = $teamIds;

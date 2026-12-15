@@ -38,6 +38,7 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
   <h2>Teamwertung</h2>
   <div class="grid-wrap">
   <table class="standings">
+    <colgroup><col class="c-pos"><col class="c-team"><?php foreach ($std['races'] as $r): ?><col class="c-race"><?php endforeach; ?><col class="c-total"></colgroup>
     <thead>
       <tr>
         <th class="pos">Pos</th><th class="team">Team</th>
@@ -71,8 +72,9 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
   <p class="muted small">Summe der Punkte aller Teams einer Community.</p>
   <div class="grid-wrap">
   <table class="standings">
+    <colgroup><col class="c-pos"><col class="c-team"><?php foreach ($std['races'] as $r): ?><col class="c-race"><?php endforeach; ?><col class="c-total"></colgroup>
     <thead><tr><th class="pos">Pos</th><th class="team">Community</th>
-      <?php foreach ($std['races'] as $r): ?><th class="race"><span class="round">R<?= (int)$r['round'] ?></span><?= h($r['track']) ?></th><?php endforeach; ?>
+      <?php foreach ($std['races'] as $r): ?><th class="race"><span class="round">R<?= (int)$r['round'] ?></span><?= h($r['track']) ?><span class="date"><?= h($fmtDate($r['race_date'])) ?></span></th><?php endforeach; ?>
       <th class="total">Punkte</th></tr></thead>
     <tbody>
       <?php foreach ($std['communities'] as $i => $c): ?>
