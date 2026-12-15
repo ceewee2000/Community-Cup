@@ -80,7 +80,7 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
       <?php foreach ($std['communities'] as $i => $c): ?>
         <tr class="<?= $i === 0 && $c['total'] > 0 ? 'top top1' : '' ?>">
           <td class="pos"><?= $i + 1 ?></td>
-          <td class="team"><span class="tag tag<?= (int)$c['number'] ?>"><?= h($c['tag']) ?></span> <?= h($c['name']) ?></td>
+          <td class="team community-cell"><div class="cc-wrap"><?= community_logo($c, 56) ?><span class="cc-text"><span class="cname"><?= h($c['name']) ?></span><span class="tag tag<?= (int)$c['number'] ?>"><?= h($c['tag']) ?></span></span></div></td>
           <?php foreach ($std['races'] as $r): ?><td class="race"><span class="pts"><?= (int)($c['per_race'][$r['id']] ?? 0) ?></span></td><?php endforeach; ?>
           <td class="total"><?= (int)$c['total'] ?></td>
         </tr>
@@ -98,7 +98,7 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
   <div class="grid-wrap">
   <table class="grid">
     <?php foreach ($grid as $c): ?>
-      <tr class="community-row"><th colspan="<?= (int)$event['drivers_per_team'] + 2 ?>"><?= h($c['tag']) ?> · <?= h($c['name']) ?></th></tr>
+      <tr class="community-row"><th colspan="<?= (int)$event['drivers_per_team'] + 2 ?>"><?= community_logo($c, 32) ?> <?= h($c['tag']) ?> · <?= h($c['name']) ?></th></tr>
       <?php foreach ($c['teams'] as $t): $st = $t['status']; ?>
         <tr class="<?= $st['valid'] ? 'valid' : 'invalid' ?>">
           <th class="team-cell">

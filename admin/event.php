@@ -49,12 +49,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Dieses Kürzel gibt es in diesem Event schon.', 'err');
         } else {
             q('INSERT INTO communities (event_id, name, tag, number) VALUES (?, ?, ?, ?)', [$eid, $name, $tag, $num]);
+            $newId = (int)db()->lastInsertId();
+            $logoUrl = clean_logo_url((string)($_POST['logo_url'] ?? ''));
+            if ($logoUrl && ($local = store_image_from_url($logoUrl, 'logos', 'c' . $newId))) {
+                q('UPDATE communities SET logo_url = ? WHERE id = ?', [$local, $newId]);
+            } elseif ($logoUrl) {
+                flash("Community $tag angelegt, aber das Logo konnte nicht geladen werden. Lade es auf der Community-Seite als Datei hoch.", 'err');
+                redirect($self);
+            }
             sync_teams($eid);
             flash("Community $tag angelegt.");
         }
     }
 
     if ($action === 'delete_community') {
+        delete_local_image(q('SELECT logo_url FROM communities WHERE id = ? AND event_id = ?', [(int)$_POST['community_id'], $eid])->fetchColumn() ?: null);
         q('DELETE FROM communities WHERE id = ? AND event_id = ?', [(int)$_POST['community_id'], $eid]);
         flash('Community gelöscht.');
     }
@@ -93,7 +102,7 @@ page_header(event_title($event['name']), 'admin');
         } ?>
       <tr>
         <td><?= (int)$c['number'] ?></td>
-        <td><strong><?= h($c['tag']) ?></strong></td>
+        <td><?= community_logo($c, 28) ?> <strong><?= h($c['tag']) ?></strong></td>
         <td><a href="<?= h(base_url('admin/community.php?id=' . $c['id'])) ?>"><?= h($c['name']) ?></a></td>
         <td><?= $admins ? h(implode(', ', $admins)) : '<span class="muted">keiner</span>' ?></td>
         <td><?= $valid ?> / <?= count($teams) ?></td>
@@ -114,6 +123,7 @@ page_header(event_title($event['name']), 'admin');
     <label>Name <input name="name" placeholder="Bad Old Boys" required></label>
     <label>Kürzel <input name="tag" placeholder="BOB" required maxlength="6" size="6"></label>
     <label>Nr. (1. Ziffer der Startnummer) <input type="number" name="number" value="<?= $nextNum ?>" min="1" max="9"></label>
+    <label>Logo-URL (optional) <input type="url" name="logo_url" placeholder="https://…/logo.png" size="30"></label>
     <button>Community anlegen</button>
   </form>
   <?php endif; ?>

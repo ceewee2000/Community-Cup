@@ -1,3 +1,5 @@
 app/config.php
 data/
 .DS_Store
+uploads/*
+!uploads/.htaccess

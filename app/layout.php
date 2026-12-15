@@ -59,7 +59,7 @@ function avatar(?string $url, int $size = 40): string
     if (!$url) {
         return '<span class="avatar placeholder" style="width:' . $size . 'px;height:' . $size . 'px"></span>';
     }
-    return '<img class="avatar" src="' . h($url) . '" width="' . $size . '" height="' . $size . '" alt="" loading="lazy" referrerpolicy="no-referrer">';
+    return '<img class="avatar" src="' . h(image_url($url)) . '" width="' . $size . '" height="' . $size . '" alt="" loading="lazy" referrerpolicy="no-referrer">';
 }
 
 /** "185 frei" (green) or "170 zu viel" (red) relative to the team rating cap. */

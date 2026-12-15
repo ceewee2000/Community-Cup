@@ -125,3 +125,19 @@ textarea { font: inherit; width: 100%; padding: .5rem; border-radius: 6px; borde
 a.bookmarklet { margin-left: .5rem; background: #16a34a; cursor: grab; }
 .import-preview .driver-preview { display: flex; gap: 1rem; align-items: center; margin-bottom: .8rem; }
 .dname-big { font-size: 1.2rem; font-weight: 700; }
+
+/* Community logos */
+.clogo { border-radius: 10px; object-fit: contain; background: #fff1; vertical-align: middle; display: inline-flex; align-items: center; justify-content: center; }
+.clogo.placeholder { color: #fff; font-weight: 800; letter-spacing: .02em; }
+.community-head { display: flex; align-items: center; gap: 1rem; margin-bottom: .6rem; }
+.community-head h1 { margin: 0; }
+details.logo-edit summary { cursor: pointer; color: var(--muted); font-size: .9em; margin-bottom: .4rem; }
+.standings .cc-wrap { display: flex; align-items: center; gap: .9rem; }
+.standings .cc-text { min-width: 0; }
+.standings .cname { white-space: normal; }
+.clogo.tag1 { background: #1d4ed8; } .clogo.tag2 { background: #b91c1c; } .clogo.tag3 { background: #15803d; }
+.clogo.tag4 { background: #7e22ce; } .clogo.tag5 { background: #c2410c; } .clogo.tag6 { background: #0e7490; }
+.standings .cname { display: block; font-size: 1.1rem; }
+.standings tr:has(.community-cell) td { padding-top: .8rem; padding-bottom: .8rem; }
+.standings tr:has(.community-cell) .total { font-size: 1.5rem; }
+.standings tr:has(.community-cell) .pts { font-size: 1.15rem; }

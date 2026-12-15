@@ -28,6 +28,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect(base_url('admin/event.php?id=' . $id));
     }
 
+    if ($action === 'localize_images' && is_superadmin()) {
+        [$done, $failed] = localize_all_images();
+        flash("$done Bilder auf den Server geholt." . ($failed ? " $failed konnten nicht geladen werden, die bleiben verlinkt." : ''), $failed ? 'err' : 'ok');
+    }
+
     if ($action === 'password') {
         $row = q('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetch();
         $new = (string)($_POST['new'] ?? '');
@@ -77,6 +82,14 @@ page_header('Verwaltung', 'admin');
       <button class="small">Demo-Daten anlegen</button>
       <span class="muted small">Legt ein Event „<?= h(event_title('Demo')) ?>“ mit ausgedachten Fahrern und 3 Rennen an. Löschen geht über „Event löschen“.</span>
     </form>
+    <?php $remote = (int)q("SELECT (SELECT COUNT(*) FROM drivers WHERE avatar_url LIKE 'https://%') + (SELECT COUNT(*) FROM communities WHERE logo_url LIKE 'https://%')")->fetchColumn(); ?>
+    <?php if ($remote): ?>
+      <form method="post" class="inline-plain" style="margin-top:.6rem">
+        <?= csrf_field() ?><input type="hidden" name="action" value="localize_images">
+        <button class="small">Bilder auf eigenen Server holen</button>
+        <span class="muted small"><?= $remote ?> Fotos/Logos werden noch von fremden Seiten geladen.</span>
+      </form>
+    <?php endif; ?>
   </section>
 <?php else: ?>
   <section>

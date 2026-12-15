@@ -12,6 +12,7 @@ $CONFIG = require $configFile;
 require_once __DIR__ . '/SimGridDriver.php';
 require_once __DIR__ . '/model.php';
 require_once __DIR__ . '/demo.php';
+require_once __DIR__ . '/images.php';
 require_once __DIR__ . '/layout.php';
 
 function db(): PDO
@@ -26,8 +27,31 @@ function db(): PDO
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
             $pdo->exec('PRAGMA foreign_keys = ON');
         }
+        migrate($pdo);
     }
     return $pdo;
+}
+
+/**
+ * Small schema updates for databases created by an older version.
+ * Each entry: table, new column, column definition. Runs only when the column is missing.
+ */
+function migrate(PDO $pdo): void
+{
+    $changes = [
+        ['communities', 'logo_url', 'VARCHAR(500) NULL'],
+    ];
+    foreach ($changes as [$table, $column, $def]) {
+        try {
+            $pdo->query("SELECT $column FROM $table LIMIT 0");
+        } catch (PDOException $e) {
+            try {
+                $pdo->exec("ALTER TABLE $table ADD COLUMN $column $def");
+            } catch (PDOException $e) {
+                // table does not exist yet (fresh install): install.php creates it
+            }
+        }
+    }
 }
 
 /** Run a query with parameters and return the statement. */

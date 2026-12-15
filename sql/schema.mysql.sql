@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS communities (
   event_id INT NOT NULL,
   name VARCHAR(120) NOT NULL,
   tag VARCHAR(10) NOT NULL,
+  logo_url VARCHAR(500) NULL,
   number TINYINT NOT NULL,
   UNIQUE KEY uq_event_number (event_id, number),
   UNIQUE KEY uq_event_tag (event_id, tag),

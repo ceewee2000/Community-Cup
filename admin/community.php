@@ -30,34 +30,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $d = simgrid_fetch_driver((string)($_POST['url'] ?? ''));
         if (!$d['ok']) {
             flash('SimGrid: ' . $d['error'] . '. Nimm stattdessen den Knopf „Fahrer übernehmen“ in deinem Browser (siehe „Fahrer-Import“ oben) oder trag ihn manuell ein.', 'err');
-        } elseif ($taken = driver_taken((int)$d['id'], (int)$event['id'])) {
-            flash($d['name'] . " fährt schon in $taken.", 'err');
+        } elseif ($err = add_driver((int)$team['id'], $slot, ['simgrid_id' => $d['id']] + $d)) {
+            flash($err, 'err');
         } else {
-            q('INSERT INTO drivers (team_id, slot, simgrid_id, simgrid_url, name, username, avatar_url, country, grid_rating, starts)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$team['id'], $slot, $d['id'], $d['profile_url'], $d['name'], $d['username'], $d['avatar_url'],
-                 $d['country'], $d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER, $d['starts']]);
             flash($d['name'] . ' eingetragen: Rating ' . format_rating($d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER) . ', ' . $d['starts'] . ' Starts.');
         }
     } elseif ($action === 'add_driver_manual' && $slotOk) {
         $name = trim((string)($_POST['name'] ?? ''));
-        $sid  = simgrid_driver_id((string)($_POST['url'] ?? ''));
-        if ($name === '') {
-            flash('Name fehlt.', 'err');
-        } elseif ($sid && ($taken = driver_taken($sid, (int)$event['id']))) {
-            flash("Dieser Fahrer fährt schon in $taken.", 'err');
-        } else {
-            q('INSERT INTO drivers (team_id, slot, simgrid_id, simgrid_url, name, avatar_url, grid_rating, starts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [$team['id'], $slot, $sid, $sid ? SIMGRID_BASE . '/drivers/' . $sid : null, $name,
-                 trim((string)($_POST['avatar_url'] ?? '')) ?: null, (int)($_POST['grid_rating'] ?? 0), (int)($_POST['starts'] ?? 0)]);
-            flash("$name manuell eingetragen.");
-        }
+        $err = add_driver((int)$team['id'], $slot, [
+            'simgrid_id' => simgrid_driver_id((string)($_POST['url'] ?? '')), 'name' => $name, 'username' => null,
+            'avatar_url' => trim((string)($_POST['avatar_url'] ?? '')), 'country' => null,
+            'grid_rating' => (int)($_POST['grid_rating'] ?? 0), 'starts' => (int)($_POST['starts'] ?? 0)]);
+        flash($err ?? "$name manuell eingetragen.", $err ? 'err' : 'ok');
     } elseif (in_array($action, ['add_driver_url', 'add_driver_manual'], true)) {
         flash('Dieser Platz ist nicht frei.', 'err');
     }
 
     if ($action === 'remove_driver' && $team) {
+        $old = q('SELECT avatar_url FROM drivers WHERE team_id = ? AND id = ?', [$team['id'], (int)$_POST['driver_id']])->fetchColumn();
         q('DELETE FROM drivers WHERE team_id = ? AND id = ?', [$team['id'], (int)$_POST['driver_id']]);
+        delete_local_image($old ?: null);
         flash('Fahrer entfernt.');
     }
 
@@ -78,6 +70,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             q('UPDATE drivers SET team_id = ?, slot = ? WHERE id = ?', [$to['id'], $toSlot, $drv['id']]);
             db()->commit();
             flash($other ? $drv['name'] . ' und ' . $other['name'] . ' getauscht.' : $drv['name'] . ' nach ' . $to['name'] . ' verschoben.');
+        }
+    }
+
+    if ($action === 'logo') {
+        $raw = trim((string)($_POST['logo_url'] ?? ''));
+        $upload = $_FILES['logo_file'] ?? null;
+        $new = null;
+        $msg = '';
+        if ($upload && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $new = store_uploaded_image($upload, 'logos', 'c' . $cid);
+            $msg = $new ? 'Logo hochgeladen.' : 'Die Datei ist kein gültiges Bild (PNG, JPG, GIF, WebP, max. 3 MB).';
+        } elseif ($raw !== '' && $raw !== ($community['logo_url'] ?? '')) {
+            if (!clean_logo_url($raw)) {
+                $msg = 'Die Logo-URL muss mit https:// beginnen.';
+            } else {
+                $new = store_image_from_url($raw, 'logos', 'c' . $cid);
+                $msg = $new ? 'Logo heruntergeladen und auf dem Server gespeichert.'
+                            : 'Das Bild unter dieser URL konnte nicht geladen werden. Lade es stattdessen als Datei hoch.';
+            }
+        } elseif ($raw === '' && !empty($community['logo_url'])) {
+            delete_local_image($community['logo_url']);
+            q('UPDATE communities SET logo_url = NULL WHERE id = ?', [$cid]);
+            $msg = 'Logo entfernt.';
+        }
+        if ($new) {
+            delete_local_image($community['logo_url'] ?? null);
+            q('UPDATE communities SET logo_url = ? WHERE id = ?', [$new, $cid]);
+        }
+        if ($msg !== '') {
+            flash($msg, $new || $msg === 'Logo entfernt.' ? 'ok' : 'err');
         }
     }
 
@@ -121,7 +143,10 @@ page_header($community['tag'] . ' · ' . $community['name'], 'admin');
 $cap = (int)$event['rating_cap'];
 ?>
 <p><a href="<?= h(is_superadmin() ? base_url('admin/event.php?id=' . $event['id']) : base_url('admin/index.php')) ?>">← <?= h(event_title($event['name'])) ?></a></p>
-<h1><?= h($community['tag']) ?> · <?= h($community['name']) ?></h1>
+<div class="community-head">
+  <?= community_logo($community, 72) ?>
+  <h1><?= h($community['tag']) ?> · <?= h($community['name']) ?></h1>
+</div>
 <form method="post" id="move-form" hidden>
   <?= csrf_field() ?><input type="hidden" name="action" value="move_driver">
   <input type="hidden" name="driver_id"><input type="hidden" name="to_team_id"><input type="hidden" name="to_slot">
@@ -131,6 +156,16 @@ $cap = (int)$event['rating_cap'];
   Rating und Starts werden beim Eintragen eingefroren.
   Fahrer kannst du mit der Maus auf einen anderen Platz ziehen, auch in ein anderes Team. Auf einem besetzten Platz werden die beiden getauscht.</p>
 <p><a class="btn" href="<?= h(base_url('admin/import.php')) ?>">➕ Fahrer von SimGrid übernehmen</a></p>
+
+<details class="logo-edit"><summary>Logo <?= empty($community['logo_url']) ? 'hinzufügen' : 'ändern' ?></summary>
+  <form method="post" class="card inline" enctype="multipart/form-data">
+    <?= csrf_field() ?><input type="hidden" name="action" value="logo">
+    <label>Logo-URL (Bild-Link, beginnt mit https://) <input type="text" name="logo_url" value="<?= h($community['logo_url'] ?? '') ?>" size="50" placeholder="https://…/logo.png"></label>
+    <label>oder Bilddatei hochladen <input type="file" name="logo_file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+    <button>Speichern</button>
+  </form>
+  <p class="muted small">Das Bild wird einmal heruntergeladen und auf deinem Server gespeichert. Tipp: Rechtsklick auf das Logo z. B. auf eurer SimGrid- oder Discord-Seite → „Bildadresse kopieren“. Feld leeren und speichern entfernt das Logo.</p>
+</details>
 
 <?php foreach (get_teams($cid) as $t):
     $drivers = get_team_drivers((int)$t['id']);

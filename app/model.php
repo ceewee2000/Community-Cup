@@ -132,6 +132,21 @@ function event_grid(array $event): array
     return $grid;
 }
 
+/** Accept only https image URLs for logos. */
+function clean_logo_url(string $url): ?string
+{
+    $url = trim($url);
+    return preg_match('~^https://[^\s"<>]+$~i', $url) ? mb_substr($url, 0, 500) : null;
+}
+
+function community_logo(array $c, int $size = 40): string
+{
+    if (empty($c['logo_url'])) {
+        return '<span class="clogo placeholder tag' . (int)$c['number'] . '" style="width:' . $size . 'px;height:' . $size . 'px;font-size:' . round($size / 3) . 'px">' . h($c['tag']) . '</span>';
+    }
+    return '<img class="clogo" src="' . h(image_url($c['logo_url'])) . '" alt="' . h($c['tag']) . '" style="width:' . $size . 'px;height:' . $size . 'px" loading="lazy" referrerpolicy="no-referrer">';
+}
+
 function format_rating($n): string
 {
     return number_format((int)$n, 0, ',', '.');
@@ -159,7 +174,7 @@ function get_races(int $eventId): array
 /** All teams of an event with their community, ordered by community and team number. */
 function event_teams(int $eventId): array
 {
-    return q('SELECT t.*, c.tag, c.name AS community_name, c.number AS community_number, c.id AS community_id
+    return q('SELECT t.*, c.tag, c.name AS community_name, c.number AS community_number, c.id AS community_id, c.logo_url AS community_logo
               FROM teams t JOIN communities c ON c.id = t.community_id
               WHERE c.event_id = ? ORDER BY c.number, t.number', [$eventId])->fetchAll();
 }
@@ -206,7 +221,7 @@ function standings(array $event): array
     $communities = [];
     foreach ($teams as $t) {
         $c = &$communities[$t['community_id']];
-        $c = $c ?? ['tag' => $t['tag'], 'name' => $t['community_name'], 'number' => $t['community_number'], 'per_race' => [], 'total' => 0];
+        $c = $c ?? ['tag' => $t['tag'], 'name' => $t['community_name'], 'number' => $t['community_number'], 'logo_url' => $t['community_logo'], 'per_race' => [], 'total' => 0];
         foreach ($t['results'] as $raceId => $res) {
             $c['per_race'][$raceId] = ($c['per_race'][$raceId] ?? 0) + $res['points'];
         }
@@ -257,6 +272,11 @@ function add_driver(int $teamId, int $slot, array $d): ?string
          preg_match('~^https://~i', $avatar) ? mb_substr($avatar, 0, 500) : null,
          preg_match('/^[A-Z]{2}$/', (string)($d['country'] ?? '')) ? $d['country'] : null,
          (int)($d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER), (int)($d['starts'] ?? 0)]);
+    // keep a copy of the photo on our own server (falls back to the original URL if the download fails)
+    $id = (int)db()->lastInsertId();
+    if (preg_match('~^https://~i', $avatar) && ($local = store_image_from_url($avatar, 'drivers', 'd' . $id))) {
+        q('UPDATE drivers SET avatar_url = ? WHERE id = ?', [$local, $id]);
+    }
     return null;
 }
 
