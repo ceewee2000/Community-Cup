@@ -217,3 +217,72 @@ function standings(array $event): array
 
     return ['races' => $races, 'teams' => array_values($teams), 'communities' => $communities, 'scheme' => $scheme];
 }
+
+// ---- Adding drivers ---------------------------------------------------------
+
+/** Is this SimGrid driver already entered anywhere in the event? Returns the team name. */
+function driver_taken(int $simgridId, int $eventId): ?string
+{
+    $r = q('SELECT t.name FROM drivers d JOIN teams t ON t.id = d.team_id JOIN communities c ON c.id = t.community_id
+            WHERE d.simgrid_id = ? AND c.event_id = ?', [$simgridId, $eventId])->fetchColumn();
+    return $r === false ? null : (string)$r;
+}
+
+/**
+ * Put a driver on a free seat. $d: simgrid_id, name, username, avatar_url, country, grid_rating, starts, profile_url.
+ * Returns null on success or an error text.
+ */
+function add_driver(int $teamId, int $slot, array $d): ?string
+{
+    $team = q('SELECT t.*, c.event_id FROM teams t JOIN communities c ON c.id = t.community_id WHERE t.id = ?', [$teamId])->fetch();
+    if (!$team) {
+        return 'Team nicht gefunden.';
+    }
+    $event = get_event((int)$team['event_id']);
+    if ($slot < 1 || $slot > (int)$event['drivers_per_team'] || isset(get_team_drivers($teamId)[$slot])) {
+        return 'Dieser Platz ist nicht frei.';
+    }
+    if (trim((string)($d['name'] ?? '')) === '') {
+        return 'Name fehlt.';
+    }
+    if (!empty($d['simgrid_id']) && ($taken = driver_taken((int)$d['simgrid_id'], (int)$event['id']))) {
+        return $d['name'] . " fährt schon in $taken.";
+    }
+    $avatar = (string)($d['avatar_url'] ?? '');
+    q('INSERT INTO drivers (team_id, slot, simgrid_id, simgrid_url, name, username, avatar_url, country, grid_rating, starts)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$teamId, $slot, $d['simgrid_id'] ?: null,
+         !empty($d['simgrid_id']) ? SIMGRID_BASE . '/drivers/' . (int)$d['simgrid_id'] : null,
+         mb_substr(trim((string)$d['name']), 0, 120), $d['username'] ?: null,
+         preg_match('~^https://~i', $avatar) ? mb_substr($avatar, 0, 500) : null,
+         preg_match('/^[A-Z]{2}$/', (string)($d['country'] ?? '')) ? $d['country'] : null,
+         (int)($d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER), (int)($d['starts'] ?? 0)]);
+    return null;
+}
+
+/** Free seats the current user may fill: [team_id, slot, label]. */
+function free_seats_for_current_user(): array
+{
+    $u = current_user();
+    $sql = 'SELECT c.*, e.name AS event_name, e.drivers_per_team FROM communities c JOIN events e ON e.id = c.event_id';
+    $params = [];
+    if ($u['role'] !== 'superadmin') {
+        $sql .= ' JOIN community_admins ca ON ca.community_id = c.id AND ca.user_id = ?';
+        $params[] = $u['id'];
+    }
+    $sql .= ' ORDER BY e.created_at DESC, e.id DESC, c.number';
+    $out = [];
+    foreach (q($sql, $params)->fetchAll() as $c) {
+        foreach (get_teams((int)$c['id']) as $t) {
+            $taken = get_team_drivers((int)$t['id']);
+            for ($s = 1; $s <= (int)$c['drivers_per_team']; $s++) {
+                if (!isset($taken[$s])) {
+                    $out[] = ['team_id' => (int)$t['id'], 'slot' => $s, 'community_id' => (int)$c['id'],
+                              'group' => event_title($c['event_name']) . ' · ' . $c['tag'],
+                              'label' => $t['name'] . ' · Platz ' . $s . ' (#' . start_number((int)$c['number'], (int)$t['number'], $s) . ')'];
+                }
+            }
+        }
+    }
+    return $out;
+}

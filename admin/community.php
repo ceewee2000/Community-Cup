@@ -18,13 +18,6 @@ function own_team(int $teamId, int $cid): ?array
     return q('SELECT * FROM teams WHERE id = ? AND community_id = ?', [$teamId, $cid])->fetch() ?: null;
 }
 
-/** Is this SimGrid driver already entered anywhere in the event? Returns the team name. */
-function driver_taken(int $simgridId, int $eventId): ?string
-{
-    $r = q('SELECT t.name FROM drivers d JOIN teams t ON t.id = d.team_id JOIN communities c ON c.id = t.community_id
-            WHERE d.simgrid_id = ? AND c.event_id = ?', [$simgridId, $eventId])->fetchColumn();
-    return $r === false ? null : (string)$r;
-}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -36,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'add_driver_url' && $slotOk) {
         $d = simgrid_fetch_driver((string)($_POST['url'] ?? ''));
         if (!$d['ok']) {
-            flash('SimGrid: ' . $d['error'] . '. Du kannst den Fahrer auch manuell eintragen.', 'err');
+            flash('SimGrid: ' . $d['error'] . '. Nimm stattdessen den Knopf „Fahrer übernehmen“ in deinem Browser (siehe „Fahrer-Import“ oben) oder trag ihn manuell ein.', 'err');
         } elseif ($taken = driver_taken((int)$d['id'], (int)$event['id'])) {
             flash($d['name'] . " fährt schon in $taken.", 'err');
         } else {
@@ -137,6 +130,7 @@ $cap = (int)$event['rating_cap'];
   Rating-Limit <?= format_rating($cap) ?> · mindestens <?= (int)$event['min_starts'] ?> Starts.
   Rating und Starts werden beim Eintragen eingefroren.
   Fahrer kannst du mit der Maus auf einen anderen Platz ziehen, auch in ein anderes Team. Auf einem besetzten Platz werden die beiden getauscht.</p>
+<p><a class="btn" href="<?= h(base_url('admin/import.php')) ?>">➕ Fahrer von SimGrid übernehmen</a></p>
 
 <?php foreach (get_teams($cid) as $t):
     $drivers = get_team_drivers((int)$t['id']);

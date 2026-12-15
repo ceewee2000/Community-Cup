@@ -22,6 +22,7 @@ function page_header(string $title, string $active = ''): void
     <a href="<?= h(base_url('index.php')) ?>" class="<?= $active === 'public' ? 'active' : '' ?>">Grid</a>
     <?php if ($u): ?>
       <a href="<?= h(base_url('admin/index.php')) ?>" class="<?= $active === 'admin' ? 'active' : '' ?>">Verwaltung</a>
+      <a href="<?= h(base_url('admin/import.php')) ?>" class="<?= $active === 'import' ? 'active' : '' ?>">Fahrer-Import</a>
       <?php if ($u['role'] === 'superadmin'): ?>
         <a href="<?= h(base_url('admin/users.php')) ?>" class="<?= $active === 'users' ? 'active' : '' ?>">Benutzer</a>
       <?php endif; ?>

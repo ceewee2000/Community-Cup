@@ -197,3 +197,39 @@ function simgrid_fetch_driver(string $urlOrId): array
         'error' => $missing ? 'Felder nicht gefunden: ' . implode(', ', $missing) . ' (Seitenlayout geändert?)' : null,
     ];
 }
+
+/**
+ * Parse text copied from a SimGrid driver page (Ctrl+A, Ctrl+C in the browser).
+ * The page text contains e.g. "Pascal Eidam\n@peidam3001" and "3,103\nGRID RATING" and "41\nSTARTS".
+ */
+function simgrid_parse_driver_text(string $text): array
+{
+    $text = str_replace("\r", '', $text);
+    $lines = array_values(array_filter(array_map('trim', explode("\n", $text)), 'strlen'));
+    $name = $username = null;
+    foreach ($lines as $i => $l) {
+        if ($i > 0 && preg_match('/^@([\w.\-]+)$/u', $l, $m)) {
+            $name = $lines[$i - 1];
+            $username = $m[1];
+            break;
+        }
+    }
+    $rating = $starts = null;
+    foreach ($lines as $i => $l) {
+        if ($i === 0) {
+            continue;
+        }
+        $label = strtoupper($l);
+        if ($label === 'GRID RATING' && $rating === null && preg_match('/^[\d.,]+$/', $lines[$i - 1])) {
+            $rating = simgrid_to_int($lines[$i - 1]);
+        }
+        if ($label === 'STARTS' && $starts === null && preg_match('/^[\d.,]+$/', $lines[$i - 1])) {
+            $starts = simgrid_to_int($lines[$i - 1]);
+        }
+    }
+    if ($starts === null && stripos($text, 'No results yet') !== false) {
+        $starts = 0;
+    }
+    return ['name' => $name, 'username' => $username, 'avatar_url' => null, 'country' => null,
+            'grid_rating' => $rating, 'starts' => $starts];
+}

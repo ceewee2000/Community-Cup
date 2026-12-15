@@ -119,3 +119,9 @@ a.btn:hover { text-decoration: none; filter: brightness(1.1); }
 .standings col.c-total { width: 7rem; }
 .standings th, .standings td { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 800px) { .standings { min-width: 720px; } .standings col.c-team { width: 12rem; } }
+textarea { font: inherit; width: 100%; padding: .5rem; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.card > label { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .7rem; }
+.steps li { margin: .5rem 0; }
+a.bookmarklet { margin-left: .5rem; background: #16a34a; cursor: grab; }
+.import-preview .driver-preview { display: flex; gap: 1rem; align-items: center; margin-bottom: .8rem; }
+.dname-big { font-size: 1.2rem; font-weight: 700; }

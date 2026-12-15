@@ -91,7 +91,7 @@ function require_login(): array
 {
     $u = current_user();
     if ($u === null) {
-        redirect(base_url('login.php'));
+        redirect(base_url('login.php') . '?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? ''));
     }
     return $u;
 }
