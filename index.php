@@ -29,8 +29,66 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
   <a href="<?= h($link('wertung')) ?>" class="<?= $tab === 'wertung' ? 'active' : '' ?>">Wertung</a>
 </nav>
 
-<?php if ($tab === 'wertung'): ?>
-  <p class="muted">Die Wertung kommt im nächsten Schritt: Teamergebnisse werden von SimGrid gelesen und pro Community zusammengezählt.</p>
+<?php if ($tab === 'wertung'):
+    $std = standings($event);
+    $fmtDate = fn($d) => $d ? date('d.m.', strtotime($d)) : ''; ?>
+  <?php if (!$std['races']): ?>
+    <p class="muted">Noch keine Rennen eingetragen.</p>
+  <?php else: ?>
+  <h2>Teamwertung</h2>
+  <div class="grid-wrap">
+  <table class="standings">
+    <thead>
+      <tr>
+        <th class="pos">Pos</th><th class="team">Team</th>
+        <?php foreach ($std['races'] as $r): ?>
+          <th class="race"><span class="round">R<?= (int)$r['round'] ?></span><?= h($r['track']) ?><span class="date"><?= h($fmtDate($r['race_date'])) ?></span></th>
+        <?php endforeach; ?>
+        <th class="total">Punkte</th>
+      </tr>
+    </thead>
+    <tbody>
+      <?php foreach ($std['teams'] as $i => $t): $place = $i + 1; ?>
+        <tr class="<?= $place <= 3 && $t['total'] > 0 ? 'top top' . $place : '' ?>">
+          <td class="pos"><?= $place ?></td>
+          <td class="team"><span class="tag tag<?= (int)$t['community_number'] ?>"><?= h($t['tag']) ?></span> <?= h($t['name']) ?></td>
+          <?php foreach ($std['races'] as $r): $res = $t['results'][$r['id']] ?? null; ?>
+            <td class="race">
+              <?php if ($res && $res['position'] !== null): ?>
+                <span class="pts"><?= (int)$res['points'] ?></span><span class="place <?= $res['position'] === 1 ? 'win' : '' ?>">P<?= (int)$res['position'] ?></span>
+              <?php elseif ($res): ?><span class="muted">DNS</span>
+              <?php else: ?><span class="muted">–</span><?php endif; ?>
+            </td>
+          <?php endforeach; ?>
+          <td class="total"><?= (int)$t['total'] ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Communitywertung</h2>
+  <p class="muted small">Summe der Punkte aller Teams einer Community.</p>
+  <div class="grid-wrap">
+  <table class="standings">
+    <thead><tr><th class="pos">Pos</th><th class="team">Community</th>
+      <?php foreach ($std['races'] as $r): ?><th class="race"><span class="round">R<?= (int)$r['round'] ?></span><?= h($r['track']) ?></th><?php endforeach; ?>
+      <th class="total">Punkte</th></tr></thead>
+    <tbody>
+      <?php foreach ($std['communities'] as $i => $c): ?>
+        <tr class="<?= $i === 0 && $c['total'] > 0 ? 'top top1' : '' ?>">
+          <td class="pos"><?= $i + 1 ?></td>
+          <td class="team"><span class="tag tag<?= (int)$c['number'] ?>"><?= h($c['tag']) ?></span> <?= h($c['name']) ?></td>
+          <?php foreach ($std['races'] as $r): ?><td class="race"><span class="pts"><?= (int)($c['per_race'][$r['id']] ?? 0) ?></span></td><?php endforeach; ?>
+          <td class="total"><?= (int)$c['total'] ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+  </div>
+  <?php endif; ?>
+  <p class="muted small legend">Punkte pro Platz: <?php $parts = []; foreach ($std['scheme'] as $pos => $pts) { $parts[] = "$pos. = $pts"; } echo h(implode(' · ', $parts)); ?>.
+    Bei Punktgleichheit entscheidet die Anzahl der Siege, dann der zweiten Plätze und so weiter.</p>
 <?php else: ?>
   <p class="muted legend">Limit pro Team: <?= format_rating($event['rating_cap']) ?> Rating ·
     Fahrer brauchen mindestens <?= (int)$event['min_starts'] ?> Starts · Startnummer = Community, Team, Fahrer</p>

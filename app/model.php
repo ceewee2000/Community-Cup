@@ -115,3 +115,84 @@ function format_rating($n): string
 {
     return number_format((int)$n, 0, ',', '.');
 }
+
+// ---- Races and standings --------------------------------------------------
+
+/** Points per finishing position, e.g. [1 => 16, 2 => 13, ...]. */
+function points_scheme(array $event): array
+{
+    $pts = array_map('intval', array_filter(array_map('trim', explode(',', (string)$event['points_scheme'])), 'strlen'));
+    return $pts ? array_combine(range(1, count($pts)), $pts) : [];
+}
+
+function points_for(?int $position, array $scheme): int
+{
+    return $position !== null ? ($scheme[$position] ?? 0) : 0;
+}
+
+function get_races(int $eventId): array
+{
+    return q('SELECT * FROM races WHERE event_id = ? ORDER BY round', [$eventId])->fetchAll();
+}
+
+/** All teams of an event with their community, ordered by community and team number. */
+function event_teams(int $eventId): array
+{
+    return q('SELECT t.*, c.tag, c.name AS community_name, c.number AS community_number, c.id AS community_id
+              FROM teams t JOIN communities c ON c.id = t.community_id
+              WHERE c.event_id = ? ORDER BY c.number, t.number', [$eventId])->fetchAll();
+}
+
+/**
+ * Team and community standings.
+ * Teams are sorted by total points, then by number of wins, 2nd places, ... (countback).
+ */
+function standings(array $event): array
+{
+    $scheme = points_scheme($event);
+    $races  = get_races((int)$event['id']);
+    $teams  = [];
+    foreach (event_teams((int)$event['id']) as $t) {
+        $teams[$t['id']] = $t + ['results' => [], 'total' => 0, 'places' => []];
+    }
+    $rows = q('SELECT rr.* FROM race_results rr JOIN races r ON r.id = rr.race_id WHERE r.event_id = ?', [$event['id']])->fetchAll();
+    foreach ($rows as $r) {
+        if (!isset($teams[$r['team_id']])) {
+            continue;
+        }
+        $pos = $r['position'] !== null ? (int)$r['position'] : null;
+        $pts = points_for($pos, $scheme);
+        $teams[$r['team_id']]['results'][$r['race_id']] = ['position' => $pos, 'points' => $pts];
+        $teams[$r['team_id']]['total'] += $pts;
+        if ($pos !== null) {
+            $teams[$r['team_id']]['places'][$pos] = ($teams[$r['team_id']]['places'][$pos] ?? 0) + 1;
+        }
+    }
+    $maxPos = max(count($scheme), count($teams));
+    usort($teams, function ($a, $b) use ($maxPos) {
+        if ($a['total'] !== $b['total']) {
+            return $b['total'] <=> $a['total'];
+        }
+        for ($p = 1; $p <= $maxPos; $p++) {
+            $d = ($b['places'][$p] ?? 0) <=> ($a['places'][$p] ?? 0);
+            if ($d !== 0) {
+                return $d;
+            }
+        }
+        return [$a['community_number'], $a['number']] <=> [$b['community_number'], $b['number']];
+    });
+
+    $communities = [];
+    foreach ($teams as $t) {
+        $c = &$communities[$t['community_id']];
+        $c = $c ?? ['tag' => $t['tag'], 'name' => $t['community_name'], 'number' => $t['community_number'], 'per_race' => [], 'total' => 0];
+        foreach ($t['results'] as $raceId => $res) {
+            $c['per_race'][$raceId] = ($c['per_race'][$raceId] ?? 0) + $res['points'];
+        }
+        $c['total'] += $t['total'];
+        unset($c);
+    }
+    usort($communities, fn($a, $b) => [$b['total'], $a['number']] <=> [$a['total'], $b['number']]);
+
+    return ['races' => $races, 'teams' => array_values($teams), 'communities' => $communities, 'scheme' => $scheme];
+}

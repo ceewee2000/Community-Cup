@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS events (
   drivers_per_team TINYINT NOT NULL DEFAULT 5,
   rating_cap INT NOT NULL DEFAULT 10000,
   min_starts INT NOT NULL DEFAULT 12,
+  points_scheme VARCHAR(255) NOT NULL DEFAULT '16,13,11,9,8,7,6,5,4,3,2,1',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -58,5 +59,25 @@ CREATE TABLE IF NOT EXISTS drivers (
   starts INT NOT NULL,
   fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (team_id, slot),
+  FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS races (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INT NOT NULL,
+  round TINYINT NOT NULL,
+  track VARCHAR(120) NOT NULL,
+  race_date DATE NULL,
+  simgrid_url VARCHAR(500) NULL,
+  UNIQUE (event_id, round),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS race_results (
+  race_id INT NOT NULL,
+  team_id INT NOT NULL,
+  position TINYINT NULL,
+  PRIMARY KEY (race_id, team_id),
+  FOREIGN KEY (race_id) REFERENCES races(id) ON DELETE CASCADE,
   FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
 );

@@ -7,7 +7,7 @@ require __DIR__ . '/../app/bootstrap.php';
 
 q('INSERT INTO events (name, teams_per_community, drivers_per_team, rating_cap, min_starts) VALUES (?, 4, 5, 10000, 12)', ['Community Cup Demo']);
 $eid = (int)db()->lastInsertId();
-$comms = [['Bad Old Boys', 'BOB', 1], ['Hot Wheelers Germany', 'HWG', 2]];
+$comms = [['Bad Old Boys', 'BOB', 1], ['Hot Wheelers Germany', 'HWG', 2], ['Gast-Community', 'GST', 3]];
 foreach ($comms as [$name, $tag, $num]) {
     q('INSERT INTO communities (event_id, name, tag, number) VALUES (?, ?, ?, ?)', [$eid, $name, $tag, $num]);
 }
@@ -29,6 +29,17 @@ foreach (get_communities($eid) as $c) {
             q('INSERT INTO drivers (team_id, slot, name, grid_rating, starts) VALUES (?, ?, ?, ?, ?)',
                 [$t['id'], $s, $first[mt_rand(0, count($first) - 1)] . ' ' . $last[mt_rand(0, count($last) - 1)], $rating, $starts]);
         }
+    }
+}
+// Three races with shuffled team results
+$teamIds = array_column(event_teams($eid), 'id');
+foreach ([['Sebring', '2027-01-12'], ['COTA', '2027-01-26'], ['Spa-Francorchamps', '2027-02-09']] as $i => [$track, $date]) {
+    q('INSERT INTO races (event_id, round, track, race_date) VALUES (?, ?, ?, ?)', [$eid, $i + 1, $track, $date]);
+    $rid = (int)db()->lastInsertId();
+    $order = $teamIds;
+    shuffle($order);
+    foreach ($order as $pos => $tid) {
+        q('INSERT INTO race_results (race_id, team_id, position) VALUES (?, ?, ?)', [$rid, $tid, $pos + 1]);
     }
 }
 echo "Demo-Daten angelegt (Event $eid).\n";

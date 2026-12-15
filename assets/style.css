@@ -87,3 +87,29 @@ tr.drag-row:active { cursor: grabbing; }
 tr.drop-target td { background: rgba(59,130,246,.18); }
 tr.dragging { opacity: .4; }
 .grip { color: var(--muted); cursor: grab; user-select: none; width: 1rem; }
+
+/* Standings */
+.standings { border-collapse: collapse; min-width: 100%; background: var(--panel); border-radius: 8px; overflow: hidden; }
+.standings th, .standings td { padding: .55rem .7rem; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.standings thead th { background: var(--panel2); color: #cbd5e1; font-size: .85em; font-weight: 600; vertical-align: bottom; }
+.standings .team { text-align: left; font-weight: 600; }
+.standings .pos { width: 3rem; color: var(--muted); font-weight: 700; }
+.standings .total { font-weight: 800; font-size: 1.1rem; width: 6rem; background: rgba(59,130,246,.08); }
+.standings thead .total { background: var(--panel2); }
+.standings .race .round { display: block; color: #fbbf24; font-weight: 700; }
+.standings .race .date { display: block; color: var(--muted); font-weight: 400; }
+.standings .pts { font-weight: 700; font-variant-numeric: tabular-nums; }
+.standings .place { display: inline-block; margin-left: .35rem; font-size: .78em; color: var(--muted); min-width: 2.2em; text-align: left; }
+.standings .place.win { color: #fbbf24; font-weight: 700; }
+.standings tbody tr:hover { background: var(--panel2); }
+.standings tr.top1 .pos { color: #fbbf24; }
+.standings tr.top2 .pos { color: #cbd5e1; }
+.standings tr.top3 .pos { color: #d97706; }
+.tag { display: inline-block; font-size: .72em; font-weight: 800; padding: .1rem .4rem; border-radius: 4px; margin-right: .3rem; background: #334155; color: #fff; letter-spacing: .03em; }
+.tag1 { background: #1d4ed8; } .tag2 { background: #b91c1c; } .tag3 { background: #15803d; }
+.tag4 { background: #7e22ce; } .tag5 { background: #c2410c; } .tag6 { background: #0e7490; }
+a.btn { display: inline-block; background: var(--accent); color: #fff; padding: .45rem .8rem; border-radius: 6px; font-weight: 600; }
+a.btn:hover { text-decoration: none; filter: brightness(1.1); }
+.round-label { color: #fbbf24; font-size: 1.1rem; }
+.results-entry { max-width: 32rem; margin: .6rem 0; }
+.results-entry input { width: 5rem; }

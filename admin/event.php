@@ -78,6 +78,7 @@ page_header($event['name'], 'admin');
 ?>
 <p><a href="<?= h(base_url('admin/index.php')) ?>">← Verwaltung</a></p>
 <h1><?= h($event['name']) ?></h1>
+<p><a class="btn" href="<?= h(base_url('admin/races.php?event=' . $eid)) ?>">Rennen und Ergebnisse →</a></p>
 
 <section>
   <h2>Communities</h2>
