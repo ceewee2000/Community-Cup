@@ -1,0 +1,214 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/../app/bootstrap.php';
+require_login();
+
+$community = get_community((int)($_GET['id'] ?? 0));
+if (!$community || !can_manage_community((int)$community['id'])) {
+    http_response_code(403);
+    exit('Kein Zugriff auf diese Community.');
+}
+$cid   = (int)$community['id'];
+$event = get_event((int)$community['event_id']);
+$self  = base_url('admin/community.php?id=' . $cid);
+const MAX_ADMINS = 3;
+
+/** Team of this community, or null. Prevents editing other communities by changing ids. */
+function own_team(int $teamId, int $cid): ?array
+{
+    return q('SELECT * FROM teams WHERE id = ? AND community_id = ?', [$teamId, $cid])->fetch() ?: null;
+}
+
+/** Is this SimGrid driver already entered anywhere in the event? Returns the team name. */
+function driver_taken(int $simgridId, int $eventId): ?string
+{
+    $r = q('SELECT t.name FROM drivers d JOIN teams t ON t.id = d.team_id JOIN communities c ON c.id = t.community_id
+            WHERE d.simgrid_id = ? AND c.event_id = ?', [$simgridId, $eventId])->fetchColumn();
+    return $r === false ? null : (string)$r;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $action = $_POST['action'] ?? '';
+    $team   = isset($_POST['team_id']) ? own_team((int)$_POST['team_id'], $cid) : null;
+    $slot   = (int)($_POST['slot'] ?? 0);
+    $slotOk = $team && $slot >= 1 && $slot <= (int)$event['drivers_per_team'] && !isset(get_team_drivers((int)$team['id'])[$slot]);
+
+    if ($action === 'add_driver_url' && $slotOk) {
+        $d = simgrid_fetch_driver((string)($_POST['url'] ?? ''));
+        if (!$d['ok']) {
+            flash('SimGrid: ' . $d['error'] . '. Du kannst den Fahrer auch manuell eintragen.', 'err');
+        } elseif ($taken = driver_taken((int)$d['id'], (int)$event['id'])) {
+            flash($d['name'] . " fährt schon in $taken.", 'err');
+        } else {
+            q('INSERT INTO drivers (team_id, slot, simgrid_id, simgrid_url, name, username, avatar_url, country, grid_rating, starts)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$team['id'], $slot, $d['id'], $d['profile_url'], $d['name'], $d['username'], $d['avatar_url'],
+                 $d['country'], $d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER, $d['starts']]);
+            flash($d['name'] . ' eingetragen: Rating ' . format_rating($d['grid_rating'] ?? DEFAULT_RATING_PER_DRIVER) . ', ' . $d['starts'] . ' Starts.');
+        }
+    } elseif ($action === 'add_driver_manual' && $slotOk) {
+        $name = trim((string)($_POST['name'] ?? ''));
+        $sid  = simgrid_driver_id((string)($_POST['url'] ?? ''));
+        if ($name === '') {
+            flash('Name fehlt.', 'err');
+        } elseif ($sid && ($taken = driver_taken($sid, (int)$event['id']))) {
+            flash("Dieser Fahrer fährt schon in $taken.", 'err');
+        } else {
+            q('INSERT INTO drivers (team_id, slot, simgrid_id, simgrid_url, name, avatar_url, grid_rating, starts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$team['id'], $slot, $sid, $sid ? SIMGRID_BASE . '/drivers/' . $sid : null, $name,
+                 trim((string)($_POST['avatar_url'] ?? '')) ?: null, (int)($_POST['grid_rating'] ?? 0), (int)($_POST['starts'] ?? 0)]);
+            flash("$name manuell eingetragen.");
+        }
+    } elseif (in_array($action, ['add_driver_url', 'add_driver_manual'], true)) {
+        flash('Dieser Platz ist nicht frei.', 'err');
+    }
+
+    if ($action === 'remove_driver' && $team) {
+        q('DELETE FROM drivers WHERE team_id = ? AND id = ?', [$team['id'], (int)$_POST['driver_id']]);
+        flash('Fahrer entfernt.');
+    }
+
+    if ($action === 'rename_team' && $team) {
+        $name = trim((string)($_POST['name'] ?? ''));
+        if ($name !== '') {
+            q('UPDATE teams SET name = ? WHERE id = ?', [$name, $team['id']]);
+        }
+    }
+
+    // Super-admin only: community data and admins
+    if (is_superadmin()) {
+        if ($action === 'add_admin') {
+            $count = (int)q('SELECT COUNT(*) FROM community_admins WHERE community_id = ?', [$cid])->fetchColumn();
+            if ($count >= MAX_ADMINS) {
+                flash('Maximal ' . MAX_ADMINS . ' Admins pro Community.', 'err');
+            } else {
+                q('INSERT INTO community_admins (community_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role = ?
+                   AND NOT EXISTS (SELECT 1 FROM community_admins WHERE community_id = ? AND user_id = ?)',
+                    [$cid, (int)$_POST['user_id'], 'admin', $cid, (int)$_POST['user_id']]);
+                flash('Admin zugewiesen.');
+            }
+        }
+        if ($action === 'remove_admin') {
+            q('DELETE FROM community_admins WHERE community_id = ? AND user_id = ?', [$cid, (int)$_POST['user_id']]);
+            flash('Admin entfernt.');
+        }
+        if ($action === 'edit_community') {
+            $name = trim((string)($_POST['name'] ?? ''));
+            $tag  = strtoupper(trim((string)($_POST['tag'] ?? '')));
+            if ($name !== '' && preg_match('/^[A-Z0-9]{2,6}$/', $tag)) {
+                try {
+                    q('UPDATE communities SET name = ?, tag = ? WHERE id = ?', [$name, $tag, $cid]);
+                    flash('Gespeichert.');
+                } catch (PDOException $e) {
+                    flash('Kürzel schon vergeben.', 'err');
+                }
+            }
+        }
+    }
+    redirect($self);
+}
+
+page_header($community['tag'] . ' · ' . $community['name'], 'admin');
+$cap = (int)$event['rating_cap'];
+?>
+<p><a href="<?= h(is_superadmin() ? base_url('admin/event.php?id=' . $event['id']) : base_url('admin/index.php')) ?>">← <?= h($event['name']) ?></a></p>
+<h1><?= h($community['tag']) ?> · <?= h($community['name']) ?></h1>
+<p class="muted">Community-Nr. <?= (int)$community['number'] ?> · <?= (int)$event['drivers_per_team'] ?> Fahrer pro Team ·
+  Rating-Limit <?= format_rating($cap) ?> · mindestens <?= (int)$event['min_starts'] ?> Starts.
+  Rating und Starts werden beim Eintragen eingefroren.</p>
+
+<?php foreach (get_teams($cid) as $t):
+    $drivers = get_team_drivers((int)$t['id']);
+    $st = team_status($drivers, $event); ?>
+  <section class="team card">
+    <div class="team-head">
+      <form method="post" class="inline-plain">
+        <?= csrf_field() ?><input type="hidden" name="action" value="rename_team"><input type="hidden" name="team_id" value="<?= (int)$t['id'] ?>">
+        <input name="name" value="<?= h($t['name']) ?>" class="team-name" aria-label="Teamname">
+      </form>
+      <span class="sum <?= $st['sum'] > $cap ? 'bad' : '' ?>"><?= format_rating($st['sum']) ?> / <?= format_rating($cap) ?></span>
+      <?= status_icon($st['valid'], implode(', ', $st['reasons'])) ?>
+      <?php if ($st['reasons']): ?><span class="muted small"><?= h(implode(' · ', $st['reasons'])) ?></span><?php endif; ?>
+    </div>
+    <table class="table">
+      <?php for ($s = 1; $s <= (int)$event['drivers_per_team']; $s++):
+          $no = start_number((int)$community['number'], (int)$t['number'], $s); ?>
+        <tr>
+          <td class="startno">#<?= h($no) ?></td>
+          <?php if (isset($drivers[$s])): $d = $drivers[$s]; ?>
+            <td><?= avatar($d['avatar_url'], 32) ?></td>
+            <td><?php if ($d['simgrid_url']): ?><a href="<?= h($d['simgrid_url']) ?>" target="_blank" rel="noopener"><?= h($d['name']) ?></a><?php else: ?><?= h($d['name']) ?><?php endif; ?></td>
+            <td class="num"><?= format_rating($d['grid_rating']) ?></td>
+            <td class="num"><?= (int)$d['starts'] ?> Starts <?= status_icon(driver_is_valid($d, $event), 'unter ' . (int)$event['min_starts'] . ' Starts') ?></td>
+            <td>
+              <form method="post" onsubmit="return confirm('<?= h(addslashes($d['name'])) ?> entfernen?')">
+                <?= csrf_field() ?><input type="hidden" name="action" value="remove_driver">
+                <input type="hidden" name="team_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="driver_id" value="<?= (int)$d['id'] ?>">
+                <button class="link danger">entfernen</button>
+              </form>
+            </td>
+          <?php else: ?>
+            <td colspan="5">
+              <form method="post" class="inline-plain">
+                <?= csrf_field() ?><input type="hidden" name="action" value="add_driver_url">
+                <input type="hidden" name="team_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="slot" value="<?= $s ?>">
+                <input type="url" name="url" placeholder="SimGrid-Fahrerlink einfügen" required size="50">
+                <button>Fahrer holen</button>
+              </form>
+              <details class="manual"><summary>manuell eintragen</summary>
+                <form method="post" class="inline-plain">
+                  <?= csrf_field() ?><input type="hidden" name="action" value="add_driver_manual">
+                  <input type="hidden" name="team_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="slot" value="<?= $s ?>">
+                  <input name="name" placeholder="Name" required>
+                  <input type="number" name="grid_rating" placeholder="Rating" required min="0">
+                  <input type="number" name="starts" placeholder="Starts" required min="0">
+                  <input type="url" name="url" placeholder="SimGrid-Link (optional)">
+                  <input type="url" name="avatar_url" placeholder="Foto-URL (optional)">
+                  <button>Eintragen</button>
+                </form>
+              </details>
+            </td>
+          <?php endif; ?>
+        </tr>
+      <?php endfor; ?>
+    </table>
+  </section>
+<?php endforeach; ?>
+
+<?php if (is_superadmin()):
+    $admins = q('SELECT u.id, u.username FROM users u JOIN community_admins ca ON ca.user_id = u.id WHERE ca.community_id = ? ORDER BY u.username', [$cid])->fetchAll();
+    $others = q("SELECT id, username FROM users WHERE role = 'admin' AND id NOT IN (SELECT user_id FROM community_admins WHERE community_id = ?) ORDER BY username", [$cid])->fetchAll(); ?>
+  <section>
+    <h2>Admins dieser Community</h2>
+    <ul class="list">
+      <?php foreach ($admins as $a): ?>
+        <li><?= h($a['username']) ?>
+          <form method="post" class="inline-plain">
+            <?= csrf_field() ?><input type="hidden" name="action" value="remove_admin"><input type="hidden" name="user_id" value="<?= (int)$a['id'] ?>">
+            <button class="link danger">entfernen</button>
+          </form></li>
+      <?php endforeach; ?>
+      <?php if (!$admins): ?><li class="muted">Noch kein Admin.</li><?php endif; ?>
+    </ul>
+    <?php if (count($admins) < MAX_ADMINS): ?>
+      <?php if ($others): ?>
+        <form method="post" class="card inline">
+          <?= csrf_field() ?><input type="hidden" name="action" value="add_admin">
+          <label>Admin hinzufügen <select name="user_id"><?php foreach ($others as $o): ?><option value="<?= (int)$o['id'] ?>"><?= h($o['username']) ?></option><?php endforeach; ?></select></label>
+          <button>Zuweisen</button>
+        </form>
+      <?php endif; ?>
+      <p class="muted">Neue Benutzer legst du unter <a href="<?= h(base_url('admin/users.php')) ?>">Benutzer</a> an.</p>
+    <?php endif; ?>
+
+    <h2>Community bearbeiten</h2>
+    <form method="post" class="card inline">
+      <?= csrf_field() ?><input type="hidden" name="action" value="edit_community">
+      <label>Name <input name="name" value="<?= h($community['name']) ?>" required></label>
+      <label>Kürzel <input name="tag" value="<?= h($community['tag']) ?>" required maxlength="6" size="6"></label>
+      <button>Speichern</button>
+    </form>
+  </section>
+<?php endif;
+page_footer();

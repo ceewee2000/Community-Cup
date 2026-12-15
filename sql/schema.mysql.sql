@@ -1,0 +1,62 @@
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'admin',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  teams_per_community TINYINT NOT NULL DEFAULT 4,
+  drivers_per_team TINYINT NOT NULL DEFAULT 5,
+  rating_cap INT NOT NULL DEFAULT 10000,
+  min_starts INT NOT NULL DEFAULT 12,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS communities (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  event_id INT NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  tag VARCHAR(10) NOT NULL,
+  number TINYINT NOT NULL,
+  UNIQUE KEY uq_event_number (event_id, number),
+  UNIQUE KEY uq_event_tag (event_id, tag),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS community_admins (
+  community_id INT NOT NULL,
+  user_id INT NOT NULL,
+  PRIMARY KEY (community_id, user_id),
+  FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS teams (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  community_id INT NOT NULL,
+  number TINYINT NOT NULL,
+  name VARCHAR(60) NOT NULL,
+  UNIQUE KEY uq_comm_number (community_id, number),
+  FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS drivers (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  team_id INT NOT NULL,
+  slot TINYINT NOT NULL,
+  simgrid_id INT NULL,
+  simgrid_url VARCHAR(255) NULL,
+  name VARCHAR(120) NOT NULL,
+  username VARCHAR(120) NULL,
+  avatar_url VARCHAR(500) NULL,
+  country VARCHAR(2) NULL,
+  grid_rating INT NOT NULL,
+  starts INT NOT NULL,
+  fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_team_slot (team_id, slot),
+  FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
