@@ -4,6 +4,20 @@ declare(strict_types=1);
 
 const DEFAULT_RATING_PER_DRIVER = 2000;
 const CUP_PREFIX = 'Community Cup';
+const MAX_ADMINS = 3;
+
+/** Make a user admin of a community (max MAX_ADMINS per community). Returns false if not possible. */
+function assign_admin(int $communityId, int $userId): bool
+{
+    $ok = q("SELECT 1 FROM users WHERE id = ? AND role = 'admin'", [$userId])->fetchColumn()
+        && get_community($communityId)
+        && !q('SELECT 1 FROM community_admins WHERE community_id = ? AND user_id = ?', [$communityId, $userId])->fetchColumn()
+        && (int)q('SELECT COUNT(*) FROM community_admins WHERE community_id = ?', [$communityId])->fetchColumn() < MAX_ADMINS;
+    if ($ok) {
+        q('INSERT INTO community_admins (community_id, user_id) VALUES (?, ?)', [$communityId, $userId]);
+    }
+    return (bool)$ok;
+}
 
 /** Full display name of an event: "Community Cup – Spring 27". The event only stores "Spring 27". */
 function event_title(string $name): string

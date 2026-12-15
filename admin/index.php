@@ -55,7 +55,13 @@ page_header('Verwaltung', 'admin');
     <ul class="list">
       <?php foreach ($events as $e): ?>
         <li><a href="<?= h(base_url('admin/event.php?id=' . $e['id'])) ?>"><?= h(event_title($e['name'])) ?></a>
-          <span class="muted"><?= (int)$e['teams_per_community'] ?> Teams × <?= (int)$e['drivers_per_team'] ?> Fahrer, Limit <?= format_rating($e['rating_cap']) ?></span></li>
+          <span class="muted"><?= (int)$e['teams_per_community'] ?> Teams × <?= (int)$e['drivers_per_team'] ?> Fahrer, Limit <?= format_rating($e['rating_cap']) ?></span>
+          <span class="small">
+            <?php foreach (get_communities((int)$e['id']) as $c): ?>
+              <a class="tag tag<?= (int)$c['number'] ?>" href="<?= h(base_url('admin/community.php?id=' . $c['id'])) ?>"><?= h($c['tag']) ?></a>
+            <?php endforeach; ?>
+            <a href="<?= h(base_url('admin/event.php?id=' . $e['id'])) ?>">+ Community anlegen</a>
+          </span></li>
       <?php endforeach; ?>
     </ul>
     <form method="post" class="card inline">

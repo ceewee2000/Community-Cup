@@ -11,7 +11,6 @@ if (!$community || !can_manage_community((int)$community['id'])) {
 $cid   = (int)$community['id'];
 $event = get_event((int)$community['event_id']);
 $self  = base_url('admin/community.php?id=' . $cid);
-const MAX_ADMINS = 3;
 
 /** Team of this community, or null. Prevents editing other communities by changing ids. */
 function own_team(int $teamId, int $cid): ?array
@@ -99,14 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Super-admin only: community data and admins
     if (is_superadmin()) {
         if ($action === 'add_admin') {
-            $count = (int)q('SELECT COUNT(*) FROM community_admins WHERE community_id = ?', [$cid])->fetchColumn();
-            if ($count >= MAX_ADMINS) {
-                flash('Maximal ' . MAX_ADMINS . ' Admins pro Community.', 'err');
-            } else {
-                q('INSERT INTO community_admins (community_id, user_id) SELECT ?, id FROM users WHERE id = ? AND role = ?
-                   AND NOT EXISTS (SELECT 1 FROM community_admins WHERE community_id = ? AND user_id = ?)',
-                    [$cid, (int)$_POST['user_id'], 'admin', $cid, (int)$_POST['user_id']]);
+            if (assign_admin($cid, (int)$_POST['user_id'])) {
                 flash('Admin zugewiesen.');
+            } else {
+                flash('Nicht möglich: schon zugewiesen oder bereits ' . MAX_ADMINS . ' Admins.', 'err');
             }
         }
         if ($action === 'remove_admin') {
