@@ -69,6 +69,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('Fahrer entfernt.');
     }
 
+    if ($action === 'move_driver') {
+        // Drag & drop: move a driver to another seat in this community; swap if the seat is taken
+        $drv = q('SELECT d.* FROM drivers d JOIN teams t ON t.id = d.team_id WHERE d.id = ? AND t.community_id = ?',
+            [(int)($_POST['driver_id'] ?? 0), $cid])->fetch();
+        $to = own_team((int)($_POST['to_team_id'] ?? 0), $cid);
+        $toSlot = (int)($_POST['to_slot'] ?? 0);
+        if ($drv && $to && $toSlot >= 1 && $toSlot <= (int)$event['drivers_per_team']
+            && !((int)$drv['team_id'] === (int)$to['id'] && (int)$drv['slot'] === $toSlot)) {
+            $other = get_team_drivers((int)$to['id'])[$toSlot] ?? null;
+            db()->beginTransaction();
+            q('UPDATE drivers SET slot = 0 WHERE id = ?', [$drv['id']]);
+            if ($other) {
+                q('UPDATE drivers SET team_id = ?, slot = ? WHERE id = ?', [$drv['team_id'], $drv['slot'], $other['id']]);
+            }
+            q('UPDATE drivers SET team_id = ?, slot = ? WHERE id = ?', [$to['id'], $toSlot, $drv['id']]);
+            db()->commit();
+            flash($other ? $drv['name'] . ' und ' . $other['name'] . ' getauscht.' : $drv['name'] . ' nach ' . $to['name'] . ' verschoben.');
+        }
+    }
+
     if ($action === 'rename_team' && $team) {
         $name = trim((string)($_POST['name'] ?? ''));
         if ($name !== '') {
@@ -114,9 +134,14 @@ $cap = (int)$event['rating_cap'];
 ?>
 <p><a href="<?= h(is_superadmin() ? base_url('admin/event.php?id=' . $event['id']) : base_url('admin/index.php')) ?>">← <?= h($event['name']) ?></a></p>
 <h1><?= h($community['tag']) ?> · <?= h($community['name']) ?></h1>
+<form method="post" id="move-form" hidden>
+  <?= csrf_field() ?><input type="hidden" name="action" value="move_driver">
+  <input type="hidden" name="driver_id"><input type="hidden" name="to_team_id"><input type="hidden" name="to_slot">
+</form>
 <p class="muted">Community-Nr. <?= (int)$community['number'] ?> · <?= (int)$event['drivers_per_team'] ?> Fahrer pro Team ·
   Rating-Limit <?= format_rating($cap) ?> · mindestens <?= (int)$event['min_starts'] ?> Starts.
-  Rating und Starts werden beim Eintragen eingefroren.</p>
+  Rating und Starts werden beim Eintragen eingefroren.
+  Fahrer kannst du mit der Maus auf einen anderen Platz ziehen, auch in ein anderes Team. Auf einem besetzten Platz werden die beiden getauscht.</p>
 
 <?php foreach (get_teams($cid) as $t):
     $drivers = get_team_drivers((int)$t['id']);
@@ -128,13 +153,16 @@ $cap = (int)$event['rating_cap'];
         <input name="name" value="<?= h($t['name']) ?>" class="team-name" aria-label="Teamname">
       </form>
       <span class="sum <?= $st['sum'] > $cap ? 'bad' : '' ?>"><?= format_rating($st['sum']) ?> / <?= format_rating($cap) ?></span>
+      <?= cap_left($st['sum'], $cap) ?>
       <?= status_icon($st['valid'], implode(', ', $st['reasons'])) ?>
       <?php if ($st['reasons']): ?><span class="muted small"><?= h(implode(' · ', $st['reasons'])) ?></span><?php endif; ?>
     </div>
     <table class="table">
       <?php for ($s = 1; $s <= (int)$event['drivers_per_team']; $s++):
           $no = start_number((int)$community['number'], (int)$t['number'], $s); ?>
-        <tr>
+        <tr class="drop-row<?= isset($drivers[$s]) ? ' drag-row' : '' ?>" data-team-id="<?= (int)$t['id'] ?>" data-slot="<?= $s ?>"
+            <?= isset($drivers[$s]) ? 'draggable="true" data-driver-id="' . (int)$drivers[$s]['id'] . '"' : '' ?>>
+          <td class="grip"><?= isset($drivers[$s]) ? '⋮⋮' : '' ?></td>
           <td class="startno">#<?= h($no) ?></td>
           <?php if (isset($drivers[$s])): $d = $drivers[$s]; ?>
             <td><?= avatar($d['avatar_url'], 32) ?></td>
@@ -175,6 +203,39 @@ $cap = (int)$event['rating_cap'];
     </table>
   </section>
 <?php endforeach; ?>
+
+<script>
+(function () {
+  var dragged = null;
+  document.querySelectorAll('tr.drag-row').forEach(function (row) {
+    row.addEventListener('dragstart', function (e) {
+      dragged = row; row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', row.dataset.driverId);
+    });
+    row.addEventListener('dragend', function () {
+      row.classList.remove('dragging'); dragged = null;
+      document.querySelectorAll('.drop-target').forEach(function (r) { r.classList.remove('drop-target'); });
+    });
+  });
+  document.querySelectorAll('tr.drop-row').forEach(function (row) {
+    row.addEventListener('dragover', function (e) {
+      if (!dragged || dragged === row) return;
+      e.preventDefault(); row.classList.add('drop-target');
+    });
+    row.addEventListener('dragleave', function () { row.classList.remove('drop-target'); });
+    row.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (!dragged || dragged === row) return;
+      var f = document.getElementById('move-form');
+      f.driver_id.value = dragged.dataset.driverId;
+      f.to_team_id.value = row.dataset.teamId;
+      f.to_slot.value = row.dataset.slot;
+      f.submit();
+    });
+  });
+})();
+</script>
 
 <?php if (is_superadmin()):
     $admins = q('SELECT u.id, u.username FROM users u JOIN community_admins ca ON ca.user_id = u.id WHERE ca.community_id = ? ORDER BY u.username', [$cid])->fetchAll();

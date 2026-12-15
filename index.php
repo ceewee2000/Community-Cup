@@ -43,7 +43,6 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
         <tr class="<?= $st['valid'] ? 'valid' : 'invalid' ?>">
           <th class="team-cell">
             <div class="team-title"><?= h($t['name']) ?></div>
-            <div class="team-sum <?= $st['sum'] > (int)$event['rating_cap'] ? 'bad' : '' ?>"><?= format_rating($st['sum']) ?></div>
           </th>
           <?php for ($s = 1; $s <= (int)$event['drivers_per_team']; $s++):
               $no = start_number((int)$c['number'], (int)$t['number'], $s);
@@ -60,7 +59,11 @@ $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
               <?php endif; ?>
             </td>
           <?php endfor; ?>
-          <td class="team-status"><?= status_icon($st['valid'], implode(', ', $st['reasons'])) ?></td>
+          <td class="team-status">
+            <div class="status-icon"><?= status_icon($st['valid'], implode(', ', $st['reasons'])) ?></div>
+            <div class="team-sum <?= $st['sum'] > (int)$event['rating_cap'] ? 'bad' : '' ?>"><?= format_rating($st['sum']) ?> / <?= format_rating($event['rating_cap']) ?></div>
+            <?= cap_left($st['sum'], (int)$event['rating_cap']) ?>
+          </td>
         </tr>
       <?php endforeach; ?>
     <?php endforeach; ?>

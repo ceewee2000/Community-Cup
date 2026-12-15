@@ -60,3 +60,12 @@ function avatar(?string $url, int $size = 40): string
     }
     return '<img class="avatar" src="' . h($url) . '" width="' . $size . '" height="' . $size . '" alt="" loading="lazy" referrerpolicy="no-referrer">';
 }
+
+/** "185 frei" (green) or "170 zu viel" (red) relative to the team rating cap. */
+function cap_left(int $sum, int $cap): string
+{
+    $diff = $cap - $sum;
+    return $diff >= 0
+        ? '<span class="left ok-text">' . format_rating($diff) . ' frei</span>'
+        : '<span class="left bad">' . format_rating(-$diff) . ' zu viel</span>';
+}

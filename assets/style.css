@@ -76,4 +76,14 @@ details.manual input { width: 9rem; }
 .driver .dname a { color: var(--text); }
 .driver .drating { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9em; }
 .driver.empty { opacity: .55; }
-.team-status { font-size: 1.6rem; vertical-align: middle !important; background: none !important; }
+.team-status { vertical-align: middle !important; background: none !important; text-align: left !important; white-space: nowrap; min-width: 9rem; }
+.team-status .status-icon { font-size: 1.6rem; line-height: 1; }
+.team-status .team-sum { color: var(--text); font-weight: 600; }
+.left { font-size: .9em; }
+.ok-text { color: var(--ok); }
+/* Drag & drop in community admin */
+tr.drag-row { cursor: grab; }
+tr.drag-row:active { cursor: grabbing; }
+tr.drop-target td { background: rgba(59,130,246,.18); }
+tr.dragging { opacity: .4; }
+.grip { color: var(--muted); cursor: grab; user-select: none; width: 1rem; }
