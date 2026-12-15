@@ -3,6 +3,13 @@
 declare(strict_types=1);
 
 const DEFAULT_RATING_PER_DRIVER = 2000;
+const CUP_PREFIX = 'Community Cup';
+
+/** Full display name of an event: "Community Cup – Spring 27". The event only stores "Spring 27". */
+function event_title(string $name): string
+{
+    return CUP_PREFIX . ' – ' . $name;
+}
 
 /** Start number: community digit, team digit, driver digit. BOB(1) team 1 driver 1 = 111. */
 function start_number(int $communityNumber, int $teamNumber, int $slot): string

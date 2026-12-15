@@ -6,7 +6,7 @@ $events = get_events();
 $event = isset($_GET['event']) ? get_event((int)$_GET['event']) : ($events[0] ?? null);
 $tab = ($_GET['tab'] ?? 'grid') === 'wertung' ? 'wertung' : 'grid';
 
-page_header($event ? $event['name'] : 'Community Cup', 'public');
+page_header($event ? event_title($event['name']) : CUP_PREFIX, 'public');
 
 if (!$event): ?>
   <h1>Community Cup</h1>
@@ -17,10 +17,10 @@ $grid = event_grid($event);
 $link = fn($t) => base_url('index.php?event=' . $event['id'] . '&tab=' . $t);
 ?>
 <div class="event-head">
-  <h1><?= h($event['name']) ?></h1>
+  <h1><?= h(event_title($event['name'])) ?></h1>
   <?php if (count($events) > 1): ?>
     <form method="get"><select name="event" onchange="this.form.submit()">
-      <?php foreach ($events as $e): ?><option value="<?= (int)$e['id'] ?>" <?= $e['id'] == $event['id'] ? 'selected' : '' ?>><?= h($e['name']) ?></option><?php endforeach; ?>
+      <?php foreach ($events as $e): ?><option value="<?= (int)$e['id'] ?>" <?= $e['id'] == $event['id'] ? 'selected' : '' ?>><?= h(event_title($e['name'])) ?></option><?php endforeach; ?>
     </select></form>
   <?php endif; ?>
 </div>

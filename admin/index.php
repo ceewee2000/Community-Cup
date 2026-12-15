@@ -22,6 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    if ($action === 'demo' && is_superadmin()) {
+        $id = create_demo_event();
+        flash('Demo-Event angelegt: 3 Communities, 12 Teams, 3 Rennen. Du kannst es jederzeit wieder löschen.');
+        redirect(base_url('admin/event.php?id=' . $id));
+    }
+
     if ($action === 'password') {
         $row = q('SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetch();
         $new = (string)($_POST['new'] ?? '');
@@ -48,18 +54,23 @@ page_header('Verwaltung', 'admin');
     <?php if (!$events): ?><p class="muted">Noch kein Event angelegt.</p><?php endif; ?>
     <ul class="list">
       <?php foreach ($events as $e): ?>
-        <li><a href="<?= h(base_url('admin/event.php?id=' . $e['id'])) ?>"><?= h($e['name']) ?></a>
+        <li><a href="<?= h(base_url('admin/event.php?id=' . $e['id'])) ?>"><?= h(event_title($e['name'])) ?></a>
           <span class="muted"><?= (int)$e['teams_per_community'] ?> Teams × <?= (int)$e['drivers_per_team'] ?> Fahrer, Limit <?= format_rating($e['rating_cap']) ?></span></li>
       <?php endforeach; ?>
     </ul>
     <form method="post" class="card inline">
       <?= csrf_field() ?><input type="hidden" name="action" value="create_event">
-      <label>Neues Event <input name="name" placeholder="z. B. Community Cup Winter 2027" required></label>
+      <label>Neues Event: <?= h(CUP_PREFIX) ?> – <input name="name" placeholder="z. B. Spring 27" required></label>
       <label>Teams pro Community <input type="number" name="teams_per_community" value="4" min="1" max="9"></label>
       <label>Fahrer pro Team <input type="number" name="drivers_per_team" value="5" min="1" max="9"></label>
       <button>Event einrichten</button>
     </form>
     <p class="muted">Das Rating-Limit wird automatisch auf Fahrer × 2.000 gesetzt und kann im Event geändert werden.</p>
+    <form method="post" class="inline-plain">
+      <?= csrf_field() ?><input type="hidden" name="action" value="demo">
+      <button class="small">Demo-Daten anlegen</button>
+      <span class="muted small">Legt ein Event „<?= h(event_title('Demo')) ?>“ mit ausgedachten Fahrern und 3 Rennen an. Löschen geht über „Event löschen“.</span>
+    </form>
   </section>
 <?php else: ?>
   <section>
@@ -72,7 +83,7 @@ page_header('Verwaltung', 'admin');
     <ul class="list">
       <?php foreach ($mine as $c): ?>
         <li><a href="<?= h(base_url('admin/community.php?id=' . $c['id'])) ?>"><?= h($c['tag']) ?> · <?= h($c['name']) ?></a>
-          <span class="muted"><?= h($c['event_name']) ?></span></li>
+          <span class="muted"><?= h(event_title($c['event_name'])) ?></span></li>
       <?php endforeach; ?>
     </ul>
   </section>

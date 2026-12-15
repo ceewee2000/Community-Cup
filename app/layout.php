@@ -12,7 +12,7 @@ function page_header(string $title, string $active = ''): void
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> · <?= h($site) ?></title>
+<title><?= h(strpos($title, $site) === 0 ? $title : $title . ' · ' . $site) ?></title>
 <link rel="stylesheet" href="<?= h(base_url('assets/style.css')) ?>">
 </head>
 <body>

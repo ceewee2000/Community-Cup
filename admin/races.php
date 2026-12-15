@@ -86,9 +86,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $races = get_races($eid);
 $scheme = points_scheme($event);
-page_header('Rennen · ' . $event['name'], 'admin');
+page_header('Rennen · ' . event_title($event['name']), 'admin');
 ?>
-<p><a href="<?= h(base_url('admin/event.php?id=' . $eid)) ?>">← <?= h($event['name']) ?></a> ·
+<p><a href="<?= h(base_url('admin/event.php?id=' . $eid)) ?>">← <?= h(event_title($event['name'])) ?></a> ·
    <a href="<?= h(base_url('index.php?event=' . $eid . '&tab=wertung')) ?>">Öffentliche Wertung ansehen</a></p>
 <h1>Rennen und Ergebnisse</h1>
 <p class="muted">Trage pro Rennen den Platz jedes Teams aus dem SimGrid-Teamergebnis ein. Leer lassen = nicht gestartet (0 Punkte).

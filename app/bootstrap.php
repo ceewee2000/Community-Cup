@@ -11,6 +11,7 @@ $CONFIG = require $configFile;
 
 require_once __DIR__ . '/SimGridDriver.php';
 require_once __DIR__ . '/model.php';
+require_once __DIR__ . '/demo.php';
 require_once __DIR__ . '/layout.php';
 
 function db(): PDO

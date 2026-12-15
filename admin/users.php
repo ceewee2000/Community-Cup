@@ -47,7 +47,7 @@ page_header('Benutzer', 'users');
     <tr>
       <td><?= h($u['username']) ?></td>
       <td><?= $u['role'] === 'superadmin' ? 'Super-Admin' : 'Community-Admin' ?></td>
-      <td><?= h(implode(', ', array_map(fn($c) => $c['tag'] . ' (' . $c['name'] . ')', $comms))) ?></td>
+      <td><?= h(implode(', ', array_map(fn($c) => $c['tag'] . ' (' . event_title($c['name']) . ')', $comms))) ?></td>
       <td>
         <form method="post" class="inline-plain">
           <?= csrf_field() ?><input type="hidden" name="action" value="reset"><input type="hidden" name="user_id" value="<?= (int)$u['id'] ?>">

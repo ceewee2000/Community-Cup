@@ -74,10 +74,10 @@ while (in_array($nextNum, $used, true) && $nextNum < 9) {
     $nextNum++;
 }
 
-page_header($event['name'], 'admin');
+page_header(event_title($event['name']), 'admin');
 ?>
 <p><a href="<?= h(base_url('admin/index.php')) ?>">← Verwaltung</a></p>
-<h1><?= h($event['name']) ?></h1>
+<h1><?= h(event_title($event['name'])) ?></h1>
 <p><a class="btn" href="<?= h(base_url('admin/races.php?event=' . $eid)) ?>">Rennen und Ergebnisse →</a></p>
 
 <section>
@@ -124,7 +124,7 @@ page_header($event['name'], 'admin');
   <h2>Einstellungen</h2>
   <form method="post" class="card inline">
     <?= csrf_field() ?><input type="hidden" name="action" value="settings">
-    <label>Name <input name="name" value="<?= h($event['name']) ?>" required></label>
+    <label>Name (hinter „<?= h(CUP_PREFIX) ?> – “) <input name="name" value="<?= h($event['name']) ?>" required></label>
     <label>Teams pro Community <input type="number" name="teams_per_community" value="<?= (int)$event['teams_per_community'] ?>" min="1" max="9"></label>
     <label>Fahrer pro Team <input type="number" name="drivers_per_team" value="<?= (int)$event['drivers_per_team'] ?>" min="1" max="9"></label>
     <label>Rating-Limit pro Team <input type="number" name="rating_cap" value="<?= (int)$event['rating_cap'] ?>" min="0" step="100"></label>

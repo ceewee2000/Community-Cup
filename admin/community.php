@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 page_header($community['tag'] . ' · ' . $community['name'], 'admin');
 $cap = (int)$event['rating_cap'];
 ?>
-<p><a href="<?= h(is_superadmin() ? base_url('admin/event.php?id=' . $event['id']) : base_url('admin/index.php')) ?>">← <?= h($event['name']) ?></a></p>
+<p><a href="<?= h(is_superadmin() ? base_url('admin/event.php?id=' . $event['id']) : base_url('admin/index.php')) ?>">← <?= h(event_title($event['name'])) ?></a></p>
 <h1><?= h($community['tag']) ?> · <?= h($community['name']) ?></h1>
 <form method="post" id="move-form" hidden>
   <?= csrf_field() ?><input type="hidden" name="action" value="move_driver">
